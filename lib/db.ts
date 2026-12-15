@@ -9,7 +9,11 @@ import { MongoClient, type Collection, type Db } from 'mongodb';
  *   activity        editor activity log
  *   feedback        "Was this page helpful?" votes
  *   settings        site texts (single document, _id = "site")
- *   users           editor accounts (email, password hash, role)
+ *   users           accounts: staff (writer, reviewer) and customers (members of an organisation)
+ *   orgs            customer organisations
+ *   resources       library items: videos, PDFs, Markdown files, blog articles, links
+ *   tickets         support requests, each owned by one organisation
+ *   counters        running numbers (ticket keys)
  */
 
 export type PageVersion = {
@@ -36,7 +40,65 @@ export type PageDoc = {
 export type MediaDoc = { _id: string; doc: string; name: string; url: string; size: number; width: number; height: number; createdAt: Date };
 export type ActivityDoc = { t: Date; who: string; what: string };
 export type FeedbackDoc = { t: Date; doc: string; slug: string; helpful: boolean };
-export type UserDoc = { _id: string; email: string; name: string; role: 'writer' | 'reviewer'; passwordHash: string; createdAt: Date };
+export type UserDoc = {
+  _id: string;
+  email: string;
+  name: string;
+  role: 'writer' | 'reviewer' | 'customer';
+  /** Set for customers only: the organisation whose tickets they may see. */
+  orgId?: string;
+  passwordHash: string;
+  createdAt: Date;
+};
+export type OrgDoc = { _id: string; name: string; plan: string; supportContact: string; createdAt: Date };
+export type ResourceFormat = 'video' | 'chat' | 'blog' | 'pdf' | 'md' | 'link';
+export type ResourceDoc = {
+  _id: string;
+  format: ResourceFormat;
+  /** Documentation id this item is filed under, or '' for none. */
+  topic: string;
+  title: string;
+  description: string;
+  /** 'upload' = a file in our Cloudinary account, 'link' = an outside address, 'text' = written or pasted content in `body`. */
+  source: 'upload' | 'link' | 'text';
+  url: string;
+  publicId: string;
+  bytes: number;
+  /** Video length in seconds. */
+  duration: number;
+  /** PDF page count. */
+  pages: number;
+  /** Markdown text (format md) or sanitisable HTML from the visual editor (format blog). */
+  body: string;
+  status: 'draft' | 'published';
+  order: number;
+  createdAt: Date;
+  updatedAt: Date;
+  createdBy: string;
+};
+export type TicketStatus = 'new' | 'progress' | 'waiting' | 'resolved';
+export type TicketNote = { kind: 'customer' | 'agent'; authorName: string; text: string; at: Date };
+export type TicketDoc = {
+  _id: string;
+  /** Human reference, e.g. "SUP-231". */
+  key: string;
+  /** Owner. Every customer query filters on this. */
+  orgId: string;
+  title: string;
+  area: string;
+  priority: 'Urgent' | 'High' | 'Normal' | 'Low';
+  status: TicketStatus;
+  requesterId: string;
+  requesterName: string;
+  assignee: string;
+  jobId: string;
+  /** Reserved for a later Jira Service Management sync. */
+  jiraKey: string;
+  createdAt: Date;
+  updatedAt: Date;
+  notes: TicketNote[];
+};
+export type CounterDoc = { _id: string; seq: number };
 export type SettingsDoc = {
   _id: 'site';
   productVersion: string;
@@ -45,6 +107,8 @@ export type SettingsDoc = {
   /** The link to the main website in the top bar. An empty address hides it. */
   siteLinkLabel?: string;
   siteLinkUrl?: string;
+  /** Footer links, one per line: "Label | https://address". */
+  footerLinks?: string;
 };
 
 // One client per server process; survives hot reloads in `next dev`.
@@ -71,6 +135,9 @@ export async function db(): Promise<Db> {
     database.collection('activity').createIndex({ t: -1 }),
     database.collection('media').createIndex({ doc: 1 }),
     database.collection('users').createIndex({ email: 1 }, { unique: true }),
+    database.collection('tickets').createIndex({ orgId: 1, updatedAt: -1 }),
+    database.collection('tickets').createIndex({ key: 1 }, { unique: true }),
+    database.collection('resources').createIndex({ status: 1, order: 1 }),
   ]).catch((e) => console.error('Could not create MongoDB indexes', e));
   return database;
 }
@@ -83,6 +150,10 @@ export type Collections = {
   feedback: Collection<FeedbackDoc>;
   settings: Collection<SettingsDoc>;
   users: Collection<UserDoc>;
+  orgs: Collection<OrgDoc>;
+  resources: Collection<ResourceDoc>;
+  tickets: Collection<TicketDoc>;
+  counters: Collection<CounterDoc>;
 };
 
 export async function collections(): Promise<Collections> {
@@ -95,5 +166,9 @@ export async function collections(): Promise<Collections> {
     feedback: d.collection<FeedbackDoc>('feedback'),
     settings: d.collection<SettingsDoc>('settings'),
     users: d.collection<UserDoc>('users'),
+    orgs: d.collection<OrgDoc>('orgs'),
+    resources: d.collection<ResourceDoc>('resources'),
+    tickets: d.collection<TicketDoc>('tickets'),
+    counters: d.collection<CounterDoc>('counters'),
   };
 }
