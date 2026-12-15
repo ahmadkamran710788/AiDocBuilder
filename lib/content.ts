@@ -30,7 +30,7 @@ export type SiteSettings = Required<Omit<SettingsDoc, '_id'>>;
 
 const ID_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
 /** Top-level URL segments a documentation id may not use. */
-const RESERVED = new Set(['admin', 'api', 'share', 'sitemap', 'robots', 'favicon']);
+const RESERVED = new Set(['admin', 'api', 'share', 'library', 'login', 'organization', 'sitemap', 'robots', 'favicon']);
 /** Page slugs taken by routes inside a documentation. */
 const RESERVED_SLUGS = new Set(['print']);
 
@@ -302,7 +302,8 @@ export async function unpublishPage(doc: string, slug: string): Promise<Page> {
 
 /** Uploads a screenshot to Cloudinary, records it, and returns its public URL. */
 export async function saveMedia(doc: string, fileName: string, data: Buffer): Promise<string> {
-  await requireDoc(doc);
+  // 'library' is the folder for pictures in blog articles, which belong to no documentation.
+  if (doc !== 'library') await requireDoc(doc);
   if (data.length > 10 * 1024 * 1024) throw new ContentError('That image is too large to store.', 413);
   const base = slugify(path.basename(fileName, path.extname(fileName))) || 'image';
   const name = `${base}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
@@ -338,11 +339,11 @@ export async function recordFeedback(entry: { doc: string; slug: string; helpful
 
 export const DEFAULT_SETTINGS: SiteSettings = {
   productVersion: 'Data Definitions Editor 7.2.0',
-  heroTitle: 'AIDocBuilder documentation',
-  heroLead:
-    'Guides for setting up processes, keys, parties and agents, uploading transactions, and fixing common problems. Pick a documentation to start, or search everything above.',
+  heroTitle: 'AIDB Knowledge Base',
+  heroLead: 'Documentation, video tutorials and guides: everything you need to set up AIDocBuilder and get better results on your own.',
   siteLinkLabel: 'aidocbuilder.com',
   siteLinkUrl: 'https://aidocbuilder.com',
+  footerLinks: '',
 };
 
 export async function getSettings(): Promise<SiteSettings> {
@@ -355,6 +356,7 @@ export async function getSettings(): Promise<SiteSettings> {
     // These two may be saved empty on purpose (no link), so only a missing value falls back.
     siteLinkLabel: row?.siteLinkLabel ?? DEFAULT_SETTINGS.siteLinkLabel,
     siteLinkUrl: row?.siteLinkUrl ?? DEFAULT_SETTINGS.siteLinkUrl,
+    footerLinks: row?.footerLinks ?? DEFAULT_SETTINGS.footerLinks,
   };
 }
 export async function saveSettings(input: Partial<SiteSettings>): Promise<SiteSettings> {
@@ -366,6 +368,7 @@ export async function saveSettings(input: Partial<SiteSettings>): Promise<SiteSe
     heroLead: clean(String(input.heroLead ?? ''), 400) || DEFAULT_SETTINGS.heroLead,
     siteLinkLabel: clean(String(input.siteLinkLabel ?? ''), 40) || siteLinkUrl.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/.*$/, ''),
     siteLinkUrl,
+    footerLinks: String(input.footerLinks ?? '').replace(/\r/g, '').slice(0, 2000),
   };
   const { settings } = await collections();
   await settings.updateOne({ _id: 'site' }, { $set: next }, { upsert: true });

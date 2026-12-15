@@ -1,30 +1,25 @@
-import { DocCard } from '@/components/docs/DocCard';
-import { Shell } from '@/components/layout/Shell';
-import { getSettings, listAllLivePages, listPublicDocs } from '@/lib/content';
+import { Suspense } from 'react';
+import { KbFooter } from '@/components/kb/KbFooter';
+import { KbHeader } from '@/components/kb/KbHeader';
+import { KnowledgeBase } from '@/components/kb/KnowledgeBase';
+import { getUser } from '@/lib/auth';
+import { getSettings } from '@/lib/content';
+import { loadLibrary } from '@/lib/library';
 
 export const dynamic = 'force-dynamic';
 
-/** Portal home: every documentation as a card. */
+/** Knowledge Base home: search, the library of guides, videos, PDFs and links, and documentation by topic. */
 export default async function Home() {
-  const [docs, pagesByDoc, settings] = await Promise.all([listPublicDocs(), listAllLivePages(), getSettings()]);
+  const [{ items, topics }, settings, user] = await Promise.all([loadLibrary(), getSettings(), getUser()]);
   return (
-    <Shell>
-      <article className="page">
-        <div className="hero">
-          <p className="eyebrow">AIDocBuilder · {settings.productVersion}</p>
-          <h1>{settings.heroTitle}</h1>
-          <p className="lead">{settings.heroLead}</p>
-        </div>
-        {docs.length ? (
-          <div className="doc-cards">
-            {docs.map((d) => (
-              <DocCard key={d.id} doc={d} pageCount={pagesByDoc.get(d.id)?.length ?? 0} />
-            ))}
-          </div>
-        ) : (
-          <div className="empty-doc">No documentation has been published yet.</div>
-        )}
-      </article>
-    </Shell>
+    <div className="kb">
+      <KbHeader user={user} current="kb" />
+      <main className="kb-main">
+        <Suspense>
+          <KnowledgeBase title={settings.heroTitle} lead={settings.heroLead} items={items} topics={topics} />
+        </Suspense>
+      </main>
+      <KbFooter settings={settings} />
+    </div>
   );
 }

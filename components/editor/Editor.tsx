@@ -2,7 +2,7 @@
 
 import type { User } from '@/lib/auth';
 import { Modal } from '../ui/Modal';
-import { EditorTopBar } from './EditorTopBar';
+import { AdminTopBar } from '../admin/AdminTopBar';
 import { ImportModal } from './modals/ImportModal';
 import { NewDocModal } from './modals/NewDocModal';
 import { SettingsModal } from './modals/SettingsModal';
@@ -19,7 +19,7 @@ export function Editor({ user }: { user: User }) {
 
   return (
     <>
-      <EditorTopBar user={user} dirty={editor.dirty} onSettings={() => setModal('settings')} onUsers={() => setModal('users')} />
+      <AdminTopBar user={user} active="pages" dirty={editor.dirty} onSettings={() => setModal('settings')} onUsers={() => setModal('users')} />
       <section className="editor">
         {editor.loadError && <div className="empty-doc">{editor.loadError}</div>}
         <div className="ed-grid">

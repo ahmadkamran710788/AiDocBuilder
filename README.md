@@ -1,8 +1,12 @@
-# AIDocBuilder Docs Portal (Next.js)
+# AIDB Knowledge Base (Next.js)
 
-The documentation portal for AIDocBuilder: a reading site with several separate documentations, shareable links for every guide, page and section, and an editor panel with a Draft → In review → Live workflow.
+The AIDocBuilder knowledge base and help centre:
 
-It is the real build of the clickable prototype, written in Next.js (App Router) instead of the Docusaurus + Decap CMS stack named in the original spec.
+- a **Knowledge Base** of guides, videos, PDFs, Markdown files, blog articles and links, organised by topic;
+- **Your organization**, where each customer organisation signs in to submit support requests and follow them;
+- an **admin panel** where staff write guides, upload library content, answer tickets and manage organisations.
+
+Built with Next.js (App Router), MongoDB and Cloudinary.
 
 ## Run it
 
@@ -10,111 +14,129 @@ Requires Node 20 or newer, a MongoDB database and a Cloudinary account.
 
 ```bash
 npm install
-cp .env.example .env.local   # add MONGODB_URI and the Cloudinary keys
+cp .env.example .env.local   # add MONGODB_URI, the Cloudinary keys and the sign-in values
 npm run seed                 # first time only: loads the starter guides
-npm run dev                  # http://localhost:3000, editor at /admin
+npm run seed:demo            # optional: a sample organisation with members and tickets
+npm run dev                  # http://localhost:3000
 ```
 
 Production: `npm run build`, then `npm start`.
 
 | Variable | What it does |
 |---|---|
-| `MONGODB_URI` | Database for documentations, pages, drafts, activity, feedback and settings. |
-| `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | Image storage for screenshots. |
-| `SITE_URL` | Public address, used in the sitemap and link previews. |
+| `MONGODB_URI` | Database for all content, accounts, organisations and tickets. |
+| `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | File storage for pictures, videos and PDFs. |
+| `SITE_URL` | Public address, used in the sitemap and link previews. Optional on Vercel. |
 | `SESSION_SECRET` | Signs the session cookie. Generate with `openssl rand -hex 32`. Without it nobody can sign in. |
-| `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME` | The first account, created as a reviewer on its first sign-in while there are no users. |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME` | The first staff account, created as a reviewer on its first sign-in while there are no users. |
 
-**Sign-in.** `/admin` always asks for an email and password. Accounts live in the `users` collection with a scrypt password hash. Writers create, edit and submit pages; reviewers can also publish, change site settings and add or remove users (**Users** in the editor's top bar).
+**One Cloudinary setting for PDFs.** Cloudinary blocks PDF delivery until you allow it: in the Cloudinary console open Settings → Security and tick "Allow delivery of PDF and ZIP files". Until then, saving a published PDF in the Library is refused with this instruction.
 
-## What is in it
+## Who can do what
 
-**Reading site**
+| Role | Signs in at | Can |
+|---|---|---|
+| **Customer** | `/login` | See, submit and comment on the requests of their own organisation. Nothing else. |
+| **Writer** (staff) | `/admin` | Write and submit guides, manage the Library, answer tickets. |
+| **Reviewer** (staff) | `/admin` | Everything a writer can, plus publish guides, site settings, staff users, organisations and their members. |
 
-- `/` lists the documentations as cards.
-- `/<doc-id>` is one documentation with only its own sidebar, a "Share this guide" box and a PDF link.
-- `/<doc-id>/<page>` is a page, and `/<doc-id>/<page>#<heading>` jumps to a section.
-- `/share` is the support link picker: copy the link of any guide, page or section.
-- `/<doc-id>/print` puts a whole documentation on one page for "Save as PDF".
-- Search across all documentations with a filter per documentation (press `/`).
-- Copy-link buttons on pages and headings, click-to-zoom screenshots, previous/next, "On this page", light and dark mode, mobile layout, "Was this page helpful?", last-updated line, 404 page with search, sitemap and robots.txt.
+**Separation between organisations.** A customer account belongs to exactly one organisation. Every ticket query filters on the organisation id taken from the signed-in account (never from the request), so a ticket of another organisation answers "does not exist". Customer sessions are refused by every `/api/admin/*` route and every `/admin` page.
 
-**Editor panel (`/admin`)**
+## The site
 
-- Page list with status pills, counts per status, a documentation filter and an activity log.
-- A workflow bar on every page: the three steps (Draft, In review, Live), one sentence on what to do next, and only the buttons that apply.
-- A visual editor: the page looks the way readers will see it while you write. No Markdown or tags. Toolbar: headings, bold, italic, link, numbered steps (they number themselves), lists, note and warning boxes, tables. Ctrl/⌘ S saves.
-- **Pictures**: paste a screenshot, drop a picture, or use **＋ Picture**. It shows at once in the page while it uploads to Cloudinary (WebP, max 1600 px wide). Click a picture to set its position (left, centre, right) and size, drag its corner to resize, move it up or down, or remove it. Captions are typed under the picture.
-- **Tables** are edited as tables: add or delete rows and columns, toggle the header row.
-- **Import…**: upload a Word file (`.docx`) or a Markdown file (`.md`), or paste Markdown. Each main heading can become its own page; Word screenshots are uploaded to Cloudinary.
-- **New documentation**: gets its own sidebar and link. Reviewers can delete a documentation (with all its pages) by choosing it in the Documentation filter.
-- Move a page up or down in its documentation's menu.
-- **Site settings** (reviewers): product version and home page texts.
-- Save draft → Submit for review → Approve and publish. Only reviewers can publish, request changes or unpublish. Editing a live page never changes what readers see until the new version is published.
+**Knowledge Base (`/`)** — the home page from the design:
+
+- large search that filters the library as you type, including text inside guides;
+- library cards with format tabs (Guides, Video, Chat, Blog, PDF, Markdown, Links) and a topic filter;
+- "Documentation by topic": one card per documentation.
+- `/?format=video`, `/?topic=<doc-id>` and `/?q=<text>` open the page with that filter set.
+
+**Guides** — `/<doc-id>` is one documentation with its own sidebar; `/<doc-id>/<page>` is a page; `/share` lists copyable links; `/<doc-id>/print` is the printable version.
+
+**Library items** — `/library/<id>` shows one video, PDF, Markdown file or blog article.
+
+**Every address can point inside the content**, which the search agent planned for phase 3 will use:
+
+| Content | Address | Jump to |
+|---|---|---|
+| Guide, blog article, Markdown | `/<doc>/<page>`, `/library/<id>` | `#<heading-id>` |
+| PDF | `/library/<id>` | `#page=<n>` |
+| Video | `/library/<id>` | `?t=<seconds>` |
+
+**Your organization (`/organization`)** — the tickets page from the design: status counters, search and filters, the request list, and the selected request with its comments. "Submit a ticket" opens the request form; "Export CSV" downloads the list as filtered.
+
+## The admin panel (`/admin`)
+
+- **Pages** — guides, in a visual editor: headings, numbered steps, lists, note and warning boxes, tables, and pictures that can be pasted, resized and positioned. Import from Word or Markdown. Draft → In review → Live, with only reviewers publishing.
+- **Library** — add a video (upload or YouTube/Vimeo link), a PDF, a Markdown file, a blog article (same visual editor), a link or a chat. Each item gets a title, description, topic and a Published/Draft switch. Videos and PDFs go **straight from the browser to Cloudinary** with a short-lived signature from the server, so large files work on hosts that cap request sizes.
+- **Tickets** — requests from every organisation: reply as support, set status, priority and assignee.
+- **Organizations** (reviewers) — create an organisation and add or remove the people who can sign in for it.
+- **Users** and **Site settings** (reviewers) — staff accounts; product version, home page texts and footer links.
 
 ## Where data lives
 
-Nothing is stored on the server's disk, so the app can run on any Node host, including serverless ones.
+Nothing is stored on the server's disk, so the app runs on any Node host, including serverless ones.
 
 **MongoDB** (collections in the database named in `MONGODB_URI`)
 
 | Collection | Holds |
 |---|---|
-| `documentations` | One document per documentation: id, title, description, order. |
-| `pages` | One document per page, with two copies inside: `live` (what readers see) and `draft` (the editors' working copy, status `draft` or `review`). |
-| `media` | A record of each image uploaded to Cloudinary (URL, size). |
-| `activity` | The editor activity log. |
-| `feedback` | "Was this page helpful?" votes. |
-| `settings` | Product version and home page texts, edited under **Site settings**. |
-| `users` | Editor accounts: name, email, role, password hash. |
+| `documentations` | One per documentation (topic): id, title, description, order. |
+| `pages` | One per guide page, with two copies inside: `live` (what readers see) and `draft` (the working copy). |
+| `resources` | Library items: format, topic, title, description, file address or text, status. |
+| `orgs` | Customer organisations. |
+| `users` | All accounts: staff (writer, reviewer) and customers (with their `orgId`). Passwords are scrypt hashes. |
+| `tickets` | Support requests with their comments; each has the `orgId` that owns it. |
+| `counters` | The running ticket number. |
+| `media` | A record of each picture uploaded to Cloudinary. |
+| `activity`, `feedback`, `settings` | Admin activity log, "Was this page helpful?" votes, site texts. |
 
-**Cloudinary** holds the image files, under `aidocbuilder-docs/<doc-id>/`. Pages reference them by their `https://res.cloudinary.com/...` URL.
-
-Publishing copies a page's `draft` over its `live` copy, so editing a live page never changes the public site until a reviewer approves it. A documentation appears publicly once it has at least one live page.
-
-`seed/` holds the starter guides as Markdown and WebP files. `npm run seed` loads them once; running it again adds only what is missing.
-
-## Page format
-
-Pages saved from the visual editor are stored as HTML (`format: "html"`) and sanitised every time they are shown. Imported pages and the starter content are Markdown until they are first saved in the editor. In Markdown: `**1.** text` is a numbered step, an italic line under an image is its caption, and `:::note`, `:::tip`, `:::warning`, `:::danger` are callout boxes. A page's address comes from its first title and does not change when the title is edited.
+**Cloudinary** holds the files: pictures under `aidocbuilder-docs/<doc-id>/`, library videos and PDFs under `aidocbuilder-docs/library/`.
 
 ## Code map
 
 ```
-app/                      routes only: each page fetches data and composes components
-  page.tsx                portal home
-  [doc]/page.tsx          one documentation
-  [doc]/[page]/page.tsx   one page
-  [doc]/print/page.tsx    printable guide
-  share/page.tsx          support link picker
-  admin/                  editor panel and sign-in
-  api/                    search, feedback, and the editor's API (api/admin/*)
+app/
+  page.tsx                  Knowledge Base home
+  [doc]/…                   guides: documentation, page, printable version
+  library/[id]/page.tsx     one library item (video, PDF, Markdown, blog)
+  organization/page.tsx     a customer's organisation and its tickets
+  login/page.tsx            customer sign-in
+  admin/                    Pages (editor), library/, tickets/, organizations/, login/
+  api/tickets/…             customer ticket API (scoped to the signed-in organisation)
+  api/admin/…               staff API: pages, docs, resources (+ sign), tickets, orgs, users, settings
 components/
-  layout/                 Shell, TopBar, Sidebar, Footer, Logo, DocSwitch, MenuButton, ThemeToggle
-  docs/                   DocCard, ShareBox, PageList, Article, Toc, Pager, Breadcrumb, Feedback, ...
-  search/                 SearchBox, Highlight
-  ui/                     CopyButton, Modal, StatusPill, Toaster
-  editor/                 Editor, EditorTopBar, PagesPanel, PageEditor, PageHeader,
-                          WorkflowSteps, WorkflowActions, StatusHint, PageMeta, ActivityLog,
-                          useEditor (state and actions)
-  editor/rich/            RichEditor, RichToolbar, FigureView (picture controls),
-                          extensions/ (Step, Callout, Figure, Icon)
-  editor/modals/          ImportModal, NewDocModal, SettingsModal, UsersModal
-  auth/                   LoginForm
+  kb/                       KbHeader, KbFooter, KnowledgeBase, HeroSearch, OverviewCard, Library,
+                            ResourceCard, FormatThumb, TopicGrid, VideoPlayer, PdfViewer
+  org/                      OrgBoard, StaffBoard, OrgHeader, StatusSummary, TicketFilters, TicketList,
+                            TicketRow, TicketDetail, NoteItem, AddNoteForm, StaffControls,
+                            SubmitTicketModal, MembersModal, useTickets (state and server calls)
+  library-admin/            LibraryAdmin, ResourceTable, ResourceForm, FileDropzone, useDirectUpload
+  admin/                    AdminTopBar, OrgsAdmin, OrgCard
+  editor/                   the guide editor (Editor, PagesPanel, PageEditor, rich/, modals/, useEditor)
+  layout/, docs/, search/, ui/, auth/   shared pieces of the reading pages
 lib/
-  db.ts                   MongoDB connection and collection types
-  cloudinary.ts           image upload
-  content.ts              all reads and writes: documentations, pages, drafts, publish, settings
-  render.ts               Markdown to sanitised HTML (steps, captions, callouts)
-  importDocx.ts           Word and Markdown import
-  auth.ts                 accounts, password hashing, sessions
-  search.ts               search
-scripts/seed.mjs          loads seed/ into MongoDB and Cloudinary
+  db.ts                     MongoDB connection and collection types
+  auth.ts                   accounts, roles, password hashing, sessions
+  api.ts                    requireUser (staff), requireCustomer, error handling for API routes
+  guard.ts                  staffPage: the same check for admin pages
+  tickets.ts                tickets: customer functions (always by orgId) and staff functions
+  ticket-options.ts         request types, priorities, statuses (safe to import in the browser)
+  orgs.ts                   organisations
+  resources.ts              library items and their validation
+  library.ts                builds the home page's list of cards and topics
+  cloudinary.ts             picture upload, upload signatures, own-file check
+  content.ts                documentations, guide pages, drafts, publishing, settings
+  render.ts                 Markdown / editor HTML to sanitised HTML
+  importDocx.ts, search.ts, site.ts
+scripts/seed.mjs            loads the starter guides
+scripts/seed-demo.mjs       adds a sample organisation with members and tickets
 ```
 
 ## Not built yet
 
-- Real PDF files at `/downloads/<doc-id>.pdf`. The print page covers this through the browser's "Save as PDF".
-- Company SSO, password reset by email, and changing your own password. A reviewer replaces an account to change its password.
-- Redirects for pages that move, a branded Open Graph image, and analytics.
-- Moving a page to another documentation, and renaming a documentation, from the editor.
+- **Phase 3:** the search agent over chunks and embeddings that finds a passage and opens the document at that place. The stable addresses and jump positions above are in place for it.
+- **Jira Service Management sync.** Tickets live in MongoDB; each has an empty `jiraKey` field for a later sync.
+- Self sign-up for organisations, password reset by email, and changing your own password. Staff replace an account to change its password.
+- Email notifications when a ticket is answered.
+- Redirects for pages that move, a branded link-preview image, analytics.

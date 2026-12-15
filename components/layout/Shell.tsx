@@ -1,7 +1,8 @@
+import { getUser } from '@/lib/auth';
 import { getSettings, listLivePages, listPublicDocs } from '@/lib/content';
-import { Footer } from './Footer';
+import { KbFooter } from '../kb/KbFooter';
+import { KbHeader } from '../kb/KbHeader';
 import { Sidebar } from './Sidebar';
-import { TopBar } from './TopBar';
 
 type Props = {
   /** Documentation being read: the sidebar then shows only its pages. */
@@ -13,20 +14,20 @@ type Props = {
   children: React.ReactNode;
 };
 
-/** Reading layout: app bar, sidebar, reading column and table of contents. */
+/** Reading layout in the Knowledge Base design: navy header, sidebar, reading column, table of contents, footer. */
 export async function Shell({ doc, active, toc, children }: Props) {
-  const [docs, settings, pages] = await Promise.all([listPublicDocs(), getSettings(), doc ? listLivePages(doc) : []]);
+  const [docs, settings, pages, user] = await Promise.all([listPublicDocs(), getSettings(), doc ? listLivePages(doc) : [], getUser()]);
   return (
-    <>
-      <TopBar docs={docs} doc={doc} settings={settings} />
+    <div className="kb">
+      <KbHeader user={user} search={{ docs, doc }} menu wide />
       <div className="shell">
         <Sidebar docs={docs} doc={doc} pages={pages} active={active} productVersion={settings.productVersion} />
         <main>{children}</main>
         <aside className="toc" aria-label="On this page">
           {toc}
         </aside>
-        <Footer productVersion={settings.productVersion} />
       </div>
-    </>
+      <KbFooter settings={settings} />
+    </div>
   );
 }

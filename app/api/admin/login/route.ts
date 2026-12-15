@@ -12,7 +12,8 @@ export const POST = handle(async (req) => {
     await new Promise((r) => setTimeout(r, 700)); // slow down guessing
     throw new HttpError(401, 'That email and password do not match an account.');
   }
-  const res = NextResponse.json({ ok: true });
+  // Staff land in the admin panel, customers on their organisation page.
+  const res = NextResponse.json({ ok: true, redirect: user.role === 'customer' ? '/organization' : '/admin' });
   res.cookies.set(SESSION_COOKIE, createSessionToken(user), sessionCookieOptions);
   return res;
 });

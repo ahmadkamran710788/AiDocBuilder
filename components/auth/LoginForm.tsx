@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 
-export function LoginForm() {
+export function LoginForm({ title = 'Sign in', hint = 'Use the email and password of your account.' }: { title?: string; hint?: string }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -16,11 +16,12 @@ export function LoginForm() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: form.get('email'), password: form.get('password') }),
       });
+      const data = (await res.json()) as { error?: string; redirect?: string };
       if (res.ok) {
-        window.location.assign('/admin');
+        window.location.assign(data.redirect ?? '/');
         return;
       }
-      setError(((await res.json()) as { error?: string }).error ?? 'Sign-in failed.');
+      setError(data.error ?? 'Sign-in failed.');
     } catch {
       setError('The server could not be reached. Try again.');
     }
@@ -28,8 +29,8 @@ export function LoginForm() {
   }
   return (
     <form onSubmit={onSubmit}>
-      <h1>Sign in to the editor</h1>
-      <p>Use the email and password of your editor account.</p>
+      <h1>{title}</h1>
+      <p>{hint}</p>
       <div className="field">
         <label htmlFor="loginEmail">Email</label>
         <input id="loginEmail" className="input" name="email" type="email" autoComplete="username" required autoFocus />

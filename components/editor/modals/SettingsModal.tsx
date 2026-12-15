@@ -51,6 +51,15 @@ export function SettingsModal({ settings, onClose, onSaved }: Props) {
           <input type="url" value={form.siteLinkUrl} onChange={(e) => setForm({ ...form, siteLinkUrl: e.target.value })} placeholder="https://aidocbuilder.com" maxLength={300} />
         </label>
       </div>
+      <label className="fld">
+        <span>Footer links, one per line: Label | https://address</span>
+        <textarea
+          style={{ minHeight: 90, fontFamily: 'var(--font-body)', fontSize: 14 }}
+          value={form.footerLinks}
+          onChange={(e) => setForm({ ...form, footerLinks: e.target.value })}
+          placeholder={'Release notes | https://example.com/releases\nContact sales | https://example.com/contact'}
+        />
+      </label>
       {error && <div className="form-error">{error}</div>}
       <ModalActions onClose={onClose} onConfirm={go} confirmLabel="Save" busyLabel="Saving…" busy={busy} />
     </>

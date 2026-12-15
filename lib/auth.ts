@@ -3,11 +3,15 @@ import { cookies } from 'next/headers';
 import { collections, type UserDoc } from './db';
 
 /*
- * Editor sign-in. Every editor has an account in the `users` collection:
- * email, a scrypt password hash, and a role.
- *   writer    create, edit, upload, submit for review
- *   reviewer  everything a writer can do, plus approve and publish, site
- *             settings, and managing editor accounts
+ * Sign-in. Everyone has an account in the `users` collection: email, a scrypt
+ * password hash, and a role.
+ *   Staff (the admin panel):
+ *     writer    create, edit, upload, submit for review, answer tickets
+ *     reviewer  everything a writer can do, plus approve and publish, site
+ *               settings, and managing accounts and organisations
+ *   Customers (the public site):
+ *     customer  a member of ONE organisation (`orgId`); sees and comments on
+ *               that organisation's tickets only, and has no admin access
  * The session is an HMAC-signed, http-only cookie; each request re-checks the
  * account, so removing a user or changing a role takes effect at once.
  *
@@ -15,8 +19,10 @@ import { collections, type UserDoc } from './db';
  * the first time someone signs in with them while there are no users yet.
  */
 
-export type Role = 'writer' | 'reviewer';
-export type User = { id: string; name: string; email: string; role: Role };
+export type Role = 'writer' | 'reviewer' | 'customer';
+export type User = { id: string; name: string; email: string; role: Role; /** Customers only. */ orgId: string | null };
+
+export const isStaff = (user: User | null): user is User => !!user && user.role !== 'customer';
 
 export const SESSION_COOKIE = 'adb_session';
 const MAX_AGE = 60 * 60 * 12; // 12 hours
@@ -51,23 +57,31 @@ const DUMMY_HASH = hashPassword(crypto.randomBytes(12).toString('hex'));
 /* ---------- accounts ---------- */
 
 const normalEmail = (email: string) => email.trim().toLowerCase();
-const toUser = (u: UserDoc): User => ({ id: u._id, name: u.name, email: u.email, role: u.role });
+const toUser = (u: UserDoc): User => ({ id: u._id, name: u.name, email: u.email, role: u.role, orgId: u.role === 'customer' ? (u.orgId ?? null) : null });
 
-function validate(input: { name: string; email: string; password: string; role: string }) {
+type NewUser = { name: string; email: string; password: string; role: string; orgId?: string };
+
+function validate(input: NewUser) {
   const email = normalEmail(input.email);
   const name = input.name.trim().slice(0, 60);
   if (!name) throw new AuthError('Enter the person’s name.');
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 200) throw new AuthError('Enter a valid email address.');
   if (input.password.length < 10) throw new AuthError('Use a password of at least 10 characters.');
   if (input.password.length > 200) throw new AuthError('That password is too long.');
-  if (input.role !== 'writer' && input.role !== 'reviewer') throw new AuthError('Choose a role.');
+  if (input.role !== 'writer' && input.role !== 'reviewer' && input.role !== 'customer') throw new AuthError('Choose a role.');
   return { email, name, role: input.role as Role };
 }
 
-export async function createUser(input: { name: string; email: string; password: string; role: string }): Promise<User> {
+export async function createUser(input: NewUser): Promise<User> {
   const { email, name, role } = validate(input);
-  const { users } = await collections();
+  const { users, orgs } = await collections();
   const doc: UserDoc = { _id: crypto.randomUUID(), email, name, role, passwordHash: hashPassword(input.password), createdAt: new Date() };
+  if (role === 'customer') {
+    // A customer always belongs to exactly one existing organisation.
+    const org = typeof input.orgId === 'string' ? await orgs.findOne({ _id: input.orgId }) : null;
+    if (!org) throw new AuthError('Choose the organisation this person belongs to.');
+    doc.orgId = org._id;
+  }
   try {
     await users.insertOne(doc);
   } catch (e) {
@@ -77,9 +91,16 @@ export async function createUser(input: { name: string; email: string; password:
   return toUser(doc);
 }
 
+/** Staff accounts (the people who can use the admin panel). */
 export async function listUsers(): Promise<User[]> {
   const { users } = await collections();
-  return (await users.find().sort({ createdAt: 1 }).toArray()).map(toUser);
+  return (await users.find({ role: { $ne: 'customer' } }).sort({ createdAt: 1 }).toArray()).map(toUser);
+}
+
+/** Members of one organisation. */
+export async function listOrgMembers(orgId: string): Promise<User[]> {
+  const { users } = await collections();
+  return (await users.find({ role: 'customer', orgId }).sort({ createdAt: 1 }).toArray()).map(toUser);
 }
 
 export async function removeUser(id: string, actingUserId: string): Promise<User> {
