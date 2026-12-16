@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { DEFAULT_HEADER_MENU } from './menu';
 import { uploadImage } from './cloudinary';
 import { collections, type PageDoc, type PageVersion, type SettingsDoc } from './db';
 
@@ -344,6 +345,7 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   siteLinkLabel: 'aidocbuilder.com',
   siteLinkUrl: 'https://aidocbuilder.com',
   footerLinks: '',
+  headerMenu: DEFAULT_HEADER_MENU,
 };
 
 export async function getSettings(): Promise<SiteSettings> {
@@ -357,6 +359,8 @@ export async function getSettings(): Promise<SiteSettings> {
     siteLinkLabel: row?.siteLinkLabel ?? DEFAULT_SETTINGS.siteLinkLabel,
     siteLinkUrl: row?.siteLinkUrl ?? DEFAULT_SETTINGS.siteLinkUrl,
     footerLinks: row?.footerLinks ?? DEFAULT_SETTINGS.footerLinks,
+    // An empty menu would leave the header bare, so empty falls back to the default.
+    headerMenu: row?.headerMenu?.trim() ? row.headerMenu : DEFAULT_SETTINGS.headerMenu,
   };
 }
 export async function saveSettings(input: Partial<SiteSettings>): Promise<SiteSettings> {
@@ -369,6 +373,7 @@ export async function saveSettings(input: Partial<SiteSettings>): Promise<SiteSe
     siteLinkLabel: clean(String(input.siteLinkLabel ?? ''), 40) || siteLinkUrl.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/.*$/, ''),
     siteLinkUrl,
     footerLinks: String(input.footerLinks ?? '').replace(/\r/g, '').slice(0, 2000),
+    headerMenu: String(input.headerMenu ?? '').replace(/\r/g, '').slice(0, 3000).trim() || DEFAULT_SETTINGS.headerMenu,
   };
   const { settings } = await collections();
   await settings.updateOne({ _id: 'site' }, { $set: next }, { upsert: true });

@@ -1,9 +1,8 @@
 node_modules
 .next
 next-env.d.ts
-.env
-.env.local
 *.tsbuildinfo
 
 # Design export used as the reference for phase 2 (not part of the app)
 /AIDB Knowledge Base-project/
+config.bat
