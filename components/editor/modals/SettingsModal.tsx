@@ -52,6 +52,16 @@ export function SettingsModal({ settings, onClose, onSaved }: Props) {
         </label>
       </div>
       <label className="fld">
+        <span>Header menu, one entry per line. Start a line with "-" to put it in the dropdown of the entry above. Add "| address" to set where it leads.</span>
+        <textarea
+          style={{ minHeight: 190, fontFamily: 'var(--font-mono)', fontSize: 13 }}
+          value={form.headerMenu}
+          onChange={(e) => setForm({ ...form, headerMenu: e.target.value })}
+          placeholder={'ICap\n- Overview\n- Feature Documentation | /user-guide\nAPI\n- Swagger | https://example.com/swagger'}
+          maxLength={3000}
+        />
+      </label>
+      <label className="fld">
         <span>Footer links, one per line: Label | https://address</span>
         <textarea
           style={{ minHeight: 90, fontFamily: 'var(--font-body)', fontSize: 14 }}
