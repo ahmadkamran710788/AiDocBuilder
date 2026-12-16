@@ -109,6 +109,8 @@ export type SettingsDoc = {
   siteLinkUrl?: string;
   /** Footer links, one per line: "Label | https://address". */
   footerLinks?: string;
+  /** The header menu of the public site as text; see lib/menu.ts. */
+  headerMenu?: string;
 };
 
 // One client per server process; survives hot reloads in `next dev`.

@@ -3,6 +3,7 @@ import type { User } from '@/lib/auth';
 import type { Doc } from '@/lib/content';
 import { MenuButton } from '../layout/MenuButton';
 import { SearchBox } from '../search/SearchBox';
+import { HeaderMenu } from './HeaderMenu';
 import { initials } from './initials';
 
 type Props = {
@@ -19,12 +20,6 @@ type Props = {
   wide?: boolean;
 };
 
-const KB_NAV = [
-  { href: '/#library', label: 'Knowledge base' },
-  { href: '/?format=video#library', label: 'Video tutorials' },
-  { href: '/#topics', label: 'Documentation by topic' },
-  { href: '/#topics', label: 'API reference' },
-];
 const HELP_NAV = [
   { href: '/', label: 'Help home' },
   { href: '/#topics', label: 'Documentation' },
@@ -42,21 +37,28 @@ export function KbHeader({ variant = 'kb', current, user, search, menu, wide }: 
         <Link href="/" className="kb-brand">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/aidocbuilder-logo.png" alt="AIDocBuilder" />
-          <span className="rule" aria-hidden="true" />
-          <span className="name">{help ? 'Help Center' : 'Knowledge Base'}</span>
+          {/* On knowledge base pages the name is the first entry of the menu, with its dropdown. */}
+          {help && (
+            <>
+              <span className="rule" aria-hidden="true" />
+              <span className="name">Help Center</span>
+            </>
+          )}
         </Link>
-        <nav aria-label={help ? 'Help sections' : 'Knowledge base sections'} className="kb-nav">
-          {(help ? HELP_NAV : KB_NAV).map((item, i) => (
-            <Link key={item.label} href={item.href} className={!help && i === 0 && current === 'kb' ? 'on' : ''}>
-              {item.label}
-            </Link>
-          ))}
-          {(help || user?.role === 'customer') && (
+        {help ? (
+          <nav aria-label="Help sections" className="kb-nav">
+            {HELP_NAV.map((item) => (
+              <Link key={item.label} href={item.href}>
+                {item.label}
+              </Link>
+            ))}
             <Link href="/organization" className={current === 'org' ? 'on underline' : ''} aria-current={current === 'org' ? 'page' : undefined}>
               Your organization
             </Link>
-          )}
-        </nav>
+          </nav>
+        ) : (
+          <HeaderMenu />
+        )}
         <div className="kb-user">
           {search && <SearchBox docs={search.docs} currentDoc={search.doc} />}
           {help && (
