@@ -839,3 +839,14 @@ main.kb-main { max-width: none; padding: 0; flex: 1 }
 .chat-panel form button { border: 0; border-radius: 8px; background: var(--accent); color: var(--accent-fg); font: 600 14px/1 var(--font-body); padding: 0 16px; cursor: pointer }
 .chat-panel form button:disabled { opacity: .5; cursor: default }
 @media print { .chatbot { display: none } }
+
+/* ---------- header menu with dropdowns ---------- */
+.kb-nav { align-items: center }
+.kb-drop { position: relative }
+.kb .kb-nav .kb-drop-top { display: inline-flex; align-items: center; gap: 5px }
+.kb-drop-menu { display: none; position: absolute; z-index: 30; top: 100%; left: -12px; min-width: 230px; padding: 6px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 12px 32px rgba(10, 12, 30, .25) }
+.kb-drop:hover .kb-drop-menu, .kb-drop:focus-within .kb-drop-menu { display: block }
+.kb .kb-nav .kb-drop-menu a { display: block; padding: 9px 12px; border-radius: 7px; color: var(--fg); font-weight: 500; white-space: nowrap }
+.kb .kb-nav .kb-drop-menu a:hover, .kb .kb-nav .kb-drop-menu a:focus-visible { background: var(--accent-soft); color: var(--accent) }
+.kb .kb-nav > .kb-drop:first-child > .kb-drop-top, .kb .kb-nav > a:first-child { color: #fff; font-size: 15px; font-weight: 600; padding-left: 14px; border-left: 1px solid rgba(255, 255, 255, .35); line-height: 1 }
+.kb-nav > .kb-drop:first-child > .kb-drop-top, .kb-nav > a:first-child { margin: 10px 0 }
